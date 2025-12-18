@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Excel Company Splitter</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+        
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        
+        .upload-area {
+            border: 3px dashed #ddd;
+            border-radius: 8px;
+            padding: 40px;
+            text-align: center;
+            margin-bottom: 20px;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+        
+        .upload-area:hover {
+            border-color: #667eea;
+            background: #f8f9ff;
+        }
+        
+        .upload-area.dragover {
+            border-color: #667eea;
+            background: #f0f2ff;
+        }
+        
+        .upload-icon {
+            font-size: 48px;
+            margin-bottom: 10px;
+        }
+        
+        input[type="file"] {
+            display: none;
+        }
+        
+        .btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+            width: 100%;
+            margin-bottom: 10px;
+        }
+        
+        .btn:hover:not(:disabled) {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .btn.secondary {
+            background: #6c757d;
+        }
+        
+        .btn.secondary:hover:not(:disabled) {
+            background: #5a6268;
+        }
+        
+        .file-info {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            display: none;
+        }
+        
+        .file-info.show {
+            display: block;
+        }
+        
+        .file-name {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        
+        .file-details {
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .column-selector {
+            display: none;
+            margin-bottom: 20px;
+        }
+        
+        .column-selector.show {
+            display: block;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+        }
+        
+        select {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 16px;
+            margin-bottom: 20px;
+        }
+        
+        .output-selector {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            display: none;
+        }
+        
+        .output-selector.show {
+            display: block;
+        }
+        
+        .folder-name {
+            color: #667eea;
+            font-weight: 600;
+            margin-top: 5px;
+            font-size: 14px;
+        }
+        
+        .status {
+            padding: 15px;
+            border-radius: 6px;
+            margin-top: 20px;
+            display: none;
+        }
+        
+        .status.show {
+            display: block;
+        }
+        
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .status.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        
+        .progress {
+            margin-top: 20px;
+            display: none;
+        }
+        
+        .progress.show {
+            display: block;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 30px;
+            background: #f0f0f0;
+            border-radius: 15px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            width: 0%;
+            transition: width 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        
+        .note {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            padding: 12px;
+            border-radius: 6px;
+            margin-top: 20px;
+            font-size: 13px;
+            color: #856404;
+        }
+        
+        .button-group {
+            display: none;
+        }
+        
+        .button-group.show {
+            display: block;
+        }
+        
+        .info-box {
+            background: #e7f3ff;
+            border: 1px solid #b3d9ff;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            font-size: 13px;
+            color: #004085;
+            display: none;
+        }
+        
+        .info-box.show {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 Excel Company Splitter</h1>
+        <p class="subtitle">Split your Excel file by company - all processing happens in your browser</p>
+        
+        <div class="upload-area" id="uploadArea">
+            <div class="upload-icon">📁</div>
+            <p style="margin-bottom: 10px; color: #666;"><strong>Click to upload</strong> or drag and drop</p>
+            <p style="font-size: 14px; color: #999;">Excel files (.xlsx) only</p>
+            <input type="file" id="fileInput" accept=".xlsx">
+        </div>
+        
+        <div class="file-info" id="fileInfo">
+            <div class="file-name" id="fileName"></div>
+            <div class="file-details" id="fileDetails"></div>
+        </div>
+        
+        <div class="column-selector" id="columnSelector">
+            <label for="companyColumn">Select the column that contains company names:</label>
+            <select id="companyColumn">
+                <option value="">-- Select a column --</option>
+            </select>
+        </div>
+        
+        <div class="info-box" id="infoBox"></div>
+        
+        <div class="output-selector" id="outputSelector">
+            <label>📂 Output Location:</label>
+            <p style="font-size: 14px; color: #666; margin-bottom: 10px;">Choose where to save the split files</p>
+            <button class="btn secondary" id="selectFolderBtn">Select Output Folder</button>
+            <div class="folder-name" id="folderName"></div>
+        </div>
+        
+        <div class="button-group" id="buttonGroup">
+            <button class="btn" id="processFolderBtn" style="display:none;">Save to Selected Folder</button>
+            <button class="btn secondary" id="processZipBtn" style="display:none;">Download as ZIP File</button>
+        </div>
+        
+        <div class="progress" id="progress">
+            <p style="margin-bottom: 10px; color: #666;">Processing companies...</p>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill">0%</div>
+            </div>
+        </div>
+        
+        <div class="status" id="status"></div>
+        
+        <div class="note">
+            <strong>🔒 Privacy:</strong> All processing happens locally in your browser. Your data never leaves your computer.
+        </div>
+    </div>
+
+    <script>
+        let workbook = null;
+        let worksheet = null;
+        let data = null;
+        let outputHandle = null;
+        let supportsFileSystemAccess = 'showDirectoryPicker' in window;
+        
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const fileInfo = document.getElementById('fileInfo');
+        const fileName = document.getElementById('fileName');
+        const fileDetails = document.getElementById('fileDetails');
+        const columnSelector = document.getElementById('columnSelector');
+        const companyColumn = document.getElementById('companyColumn');
+        const outputSelector = document.getElementById('outputSelector');
+        const selectFolderBtn = document.getElementById('selectFolderBtn');
+        const folderName = document.getElementById('folderName');
+        const buttonGroup = document.getElementById('buttonGroup');
+        const processFolderBtn = document.getElementById('processFolderBtn');
+        const processZipBtn = document.getElementById('processZipBtn');
+        const status = document.getElementById('status');
+        const progress = document.getElementById('progress');
+        const progressFill = document.getElementById('progressFill');
+        const infoBox = document.getElementById('infoBox');
+        
+        // Show browser compatibility info
+        if (supportsFileSystemAccess) {
+            infoBox.innerHTML = '✅ Your browser supports folder selection! You can save files directly to a folder on your computer.';
+            infoBox.classList.add('show');
+        } else {
+            infoBox.innerHTML = 'ℹ️ Your browser doesn\'t support folder selection. Files will be downloaded as a ZIP. (Use Chrome or Edge for folder selection)';
+            infoBox.classList.add('show');
+        }
+        
+        // Click to upload
+        uploadArea.addEventListener('click', () => fileInput.click());
+        
+        // Drag and drop
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+        
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+        
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+        
+        // File input change
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+        
+        // Select folder button
+        selectFolderBtn.addEventListener('click', selectFolder);
+        
+        // Process buttons
+        processFolderBtn.addEventListener('click', () => processFile('folder'));
+        processZipBtn.addEventListener('click', () => processFile('zip'));
+        
+        // Column selection change
+        companyColumn.addEventListener('change', () => {
+            if (companyColumn.value !== '') {
+                if (supportsFileSystemAccess) {
+                    outputSelector.classList.add('show');
+                } else {
+                    // For browsers without folder support, skip folder selection
+                    buttonGroup.classList.add('show');
+                    processZipBtn.style.display = 'block';
+                }
+            }
+        });
+        
+        async function selectFolder() {
+            try {
+                outputHandle = await window.showDirectoryPicker();
+                folderName.textContent = `✓ Selected: ${outputHandle.name}`;
+                buttonGroup.classList.add('show');
+                processFolderBtn.style.display = 'block';
+                processZipBtn.style.display = 'block';
+            } catch (error) {
+                if (error.name !== 'AbortError') {
+                    showStatus('Error selecting folder: ' + error.message, 'error');
+                }
+            }
+        }
+        
+        function handleFile(file) {
+            if (!file.name.endsWith('.xlsx')) {
+                showStatus('Please select an Excel file (.xlsx)', 'error');
+                return;
+            }
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    // Parse Excel file
+                    workbook = XLSX.read(e.target.result, { type: 'binary' });
+                    const sheetName = workbook.SheetNames[0];
+                    worksheet = workbook.Sheets[sheetName];
+                    
+                    // Convert to JSON
+                    data = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+                    
+                    if (data.length === 0) {
+                        showStatus('The Excel file is empty!', 'error');
+                        return;
+                    }
+                    
+                    // Get headers (first row)
+                    const headers = data[0];
+                    
+                    // Show file info
+                    fileName.textContent = file.name;
+                    fileDetails.textContent = `${data.length - 1} rows, ${headers.length} columns`;
+                    fileInfo.classList.add('show');
+                    
+                    // Populate column selector
+                    companyColumn.innerHTML = '<option value="">-- Select a column --</option>';
+                    headers.forEach((header, index) => {
+                        const option = document.createElement('option');
+                        option.value = index;
+                        option.textContent = header || `Column ${index + 1}`;
+                        companyColumn.appendChild(option);
+                    });
+                    
+                    columnSelector.classList.add('show');
+                    status.classList.remove('show');
+                    
+                } catch (error) {
+                    showStatus('Error reading file: ' + error.message, 'error');
+                }
+            };
+            
+            reader.readAsBinaryString(file);
+        }
+        
+        function sanitizeFilename(name) {
+            if (!name || name.trim() === '') return null;
+            
+            // Remove illegal characters
+            let sanitized = String(name).trim()
+                .replace(/[<>:"\/\\|?*]/g, '_')
+                .replace(/^[.\s]+|[.\s]+$/g, '');
+            
+            // Limit length
+            if (sanitized.length > 200) {
+                sanitized = sanitized.substring(0, 200);
+            }
+            
+            return sanitized || null;
+        }
+        
+        async function processFile(mode) {
+            const columnIndex = parseInt(companyColumn.value);
+            
+            if (isNaN(columnIndex)) {
+                showStatus('Please select a company column first', 'error');
+                return;
+            }
+            
+            if (mode === 'folder' && !outputHandle) {
+                showStatus('Please select an output folder first', 'error');
+                return;
+            }
+            
+            showStatus('Processing...', 'info');
+            processFolderBtn.disabled = true;
+            processZipBtn.disabled = true;
+            progress.classList.add('show');
+            
+            try {
+                // Group rows by company
+                const headers = data[0];
+                const rows = data.slice(1);
+                const groups = {};
+                let skippedRows = 0;
+                
+                rows.forEach(row => {
+                    const companyName = row[columnIndex];
+                    const sanitized = sanitizeFilename(companyName);
+                    
+                    if (!sanitized) {
+                        skippedRows++;
+                        return;
+                    }
+                    
+                    if (!groups[sanitized]) {
+                        groups[sanitized] = [];
+                    }
+                    groups[sanitized].push(row);
+                });
+                
+                const companies = Object.keys(groups);
+                
+                if (mode === 'folder') {
+                    await processToFolder(companies, groups, headers);
+                } else {
+                    await processToZip(companies, groups, headers);
+                }
+                
+                // Success message
+                let message = `✓ Successfully created ${companies.length} file(s)`;
+                if (skippedRows > 0) {
+                    message += ` (${skippedRows} rows with empty company names were skipped)`;
+                }
+                
+                showStatus(message, 'success');
+                progress.classList.remove('show');
+                
+            } catch (error) {
+                showStatus('Error processing file: ' + error.message, 'error');
+                progress.classList.remove('show');
+            }
+            
+            processFolderBtn.disabled = false;
+            processZipBtn.disabled = false;
+        }
+        
+        async function processToFolder(companies, groups, headers) {
+            let processed = 0;
+            
+            for (const company of companies) {
+                const companyRows = groups[company];
+                const rowCount = companyRows.length;
+                
+                // Create new workbook with headers + company rows
+                const newData = [headers, ...companyRows];
+                const newWorksheet = XLSX.utils.aoa_to_sheet(newData);
+                const newWorkbook = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(newWorkbook, newWorksheet, 'Sheet1');
+                
+                // Generate file content
+                const filename = `${company}_${rowCount}.xlsx`;
+                const wbout = XLSX.write(newWorkbook, { bookType: 'xlsx', type: 'array' });
+                
+                // Save to selected folder
+                const fileHandle = await outputHandle.getFileHandle(filename, { create: true });
+                const writable = await fileHandle.createWritable();
+                await writable.write(wbout);
+                await writable.close();
+                
+                processed++;
+                const percent = Math.round((processed / companies.length) * 100);
+                progressFill.style.width = percent + '%';
+                progressFill.textContent = percent + '%';
+            }
+        }
+        
+        async function processToZip(companies, groups, headers) {
+            const zip = new JSZip();
+            let processed = 0;
+            
+            for (const company of companies) {
+                const companyRows = groups[company];
+                const rowCount = companyRows.length;
+                
+                // Create new workbook with headers + company rows
+                const newData = [headers, ...companyRows];
+                const newWorksheet = XLSX.utils.aoa_to_sheet(newData);
+                const newWorkbook = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(newWorkbook, newWorksheet, 'Sheet1');
+                
+                // Generate file content
+                const filename = `${company}_${rowCount}.xlsx`;
+                const wbout = XLSX.write(newWorkbook, { bookType: 'xlsx', type: 'array' });
+                
+                // Add to ZIP
+                zip.file(filename, wbout);
+                
+                processed++;
+                const percent = Math.round((processed / companies.length) * 100);
+                progressFill.style.width = percent + '%';
+                progressFill.textContent = percent + '%';
+                
+                // Small delay to allow UI to update
+                await new Promise(resolve => setTimeout(resolve, 10));
+            }
+            
+            // Generate and download ZIP
+            const zipBlob = await zip.generateAsync({ type: 'blob' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(zipBlob);
+            link.download = 'company_files.zip';
+            link.click();
+        }
+        
+        function showStatus(message, type) {
+            status.textContent = message;
+            status.className = 'status show ' + type;
+        }
+    </script>
+</body>
+</html>
